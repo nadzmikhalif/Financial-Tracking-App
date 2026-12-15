@@ -13,36 +13,56 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
-const rateLimit = require('express-rate-limit');
+const { GoogleGenAI } = require('@google/genai');
+const { rateLimit } = require('express-rate-limit');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 app.use(express.json());
 
+// Behind Render/Railway/nginx? Set TRUST_PROXY=1 in .env
+if (process.env.TRUST_PROXY === '1') {
+  app.set('trust proxy', 1);
+}
+
 // Initialize Supabase Client
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const supabase = (supabaseUrl && supabaseKey && supabaseUrl !== 'your_supabase_project_url') 
-  ? createClient(supabaseUrl, supabaseKey) 
+const isPlaceholder = (value) => !value || /your_|_here|example/i.test(value);
+const supabase = (!isPlaceholder(supabaseUrl) && !isPlaceholder(supabaseKey))
+  ? createClient(supabaseUrl, supabaseKey)
   : null;
+
+// Upload workspace (absolute so the server works from any cwd)
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
+if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 /**
  * Middleware to verify Supabase Auth Token
  */
 const authenticate = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader) return res.status(401).json({ error: 'No authorization header' });
-
-  const token = authHeader.split(' ')[1];
-  const { data: { user }, error } = await supabase.auth.getUser(token);
-
-  if (error || !user) {
-    return res.status(401).json({ error: 'Unauthorized' });
+  if (!supabase) {
+    return res.status(503).json({ error: 'Supabase connection is not configured.' });
   }
 
-  req.user = user;
-  next();
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'No authorization header' });
+  }
+
+  const token = authHeader.slice(7).trim();
+  if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+  try {
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user) return res.status(401).json({ error: 'Unauthorized' });
+
+    req.user = user;
+    next();
+  } catch (err) {
+    console.error('Auth error:', err.message);
+    res.status(401).json({ error: 'Unauthorized' });
+  }
 };
 
 // Configure Rate Limiter: Maximum 4 requests per minute
@@ -56,52 +76,81 @@ const aiRateLimiter = rateLimit({
 
 // Initialize Gemini Client
 const apiKey = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
-const genAI = new GoogleGenerativeAI(apiKey);
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+const genAI = apiKey ? new GoogleGenAI({ apiKey, apiVersion: 'v1beta' }) : null;
 
 // Multer Storage Configuration (Temporary storage before compression)
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const uploadDir = 'uploads/';
-    if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir);
-    cb(null, uploadDir);
+    cb(null, UPLOAD_DIR);
   },
   filename: (req, file, cb) => {
-    cb(null, `TEMP_${Date.now()}${path.extname(file.originalname)}`);
-  }
+    const ext = path.extname(file.originalname).toLowerCase();
+    const safeExt = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext) ? ext : '.img';
+    cb(null, `TEMP_${Date.now()}${safeExt}`);
+  },
 });
-const upload = multer({ storage: storage });
+
+const upload = multer({
+  storage,
+  limits: { fileSize: MAX_UPLOAD_BYTES },
+  fileFilter: (req, file, cb) => {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.mimetype)) {
+      const err = new Error('Only JPEG, PNG or WebP images are allowed.');
+      err.status = 400;
+      return cb(err);
+    }
+    cb(null, true);
+  },
+});
 
 /**
  * Communicates with Google Gemini API to analyze receipt image.
  */
 async function processReceiptWithAI(imagePath) {
   try {
-    if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    if (!genAI) {
       throw new Error("GEMINI_API_KEY is not configured in .env file");
     }
 
-    const model = genAI.getGenerativeModel({ model: "gemini-3.1-flash-lite" });
     const imageData = fs.readFileSync(imagePath);
-    const imagePart = {
-      inlineData: {
-        data: imageData.toString("base64"),
-        mimeType: "image/jpeg"
-      },
-    };
 
     const prompt = "Analyze this image. First, determine if it is a receipt, bill or an invoice. If it is NOT a receipt, bill or invoice, return a JSON object with { \"is_receipt\": false }. If it IS a receipt, bill or invoice, extract the following into a JSON object: amount (number), company (string), date (YYYY-MM-DD), time (HH:mm, 24-hour format), category (Food, Transportation, Computer, or Others), and set \"is_receipt\": true. Return ONLY the JSON.";
 
-    const result = await model.generateContent([prompt, imagePart]);
-    const response = await result.response;
-    const responseText = response.text();
-    
+    const response = await genAI.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                data: imageData.toString('base64'),
+                mimeType: 'image/jpeg',
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0,
+      },
+    });
+
+    const responseText = response.text ?? '';
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]);
-      return parsed;
+    if (!jsonMatch) {
+      throw new Error("Could not parse Gemini response as JSON");
     }
-    
-    throw new Error("Could not parse Gemini response as JSON");
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    if (typeof parsed.is_receipt !== 'boolean') parsed.is_receipt = true;
+    return parsed;
 
   } catch (error) {
     return {
@@ -300,7 +349,7 @@ app.post('/api/transactions/manual', authenticate, upload.single('image'), async
     if (req.file) {
       const tempPath = req.file.path;
       finalFilename = `${Date.now()}_manual.jpg`;
-      const finalPath = path.join('uploads', finalFilename);
+      const finalPath = path.join(UPLOAD_DIR, finalFilename);
 
       // Compress Image
       await sharp(tempPath)
@@ -378,7 +427,7 @@ app.post('/api/upload', authenticate, aiRateLimiter, upload.single('image'), asy
 
   const tempPath = req.file.path;
   const finalFilename = `${Date.now()}.jpg`;
-  const finalPath = path.join('uploads', finalFilename);
+  const finalPath = path.join(UPLOAD_DIR, finalFilename);
 
   try {
     // 1. Compress Image
@@ -465,10 +514,32 @@ app.post('/api/upload', authenticate, aiRateLimiter, upload.single('image'), asy
   }
 });
 
+// Unknown API routes must return JSON, not the SPA's index.html
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'API route not found' });
+});
+
 app.use(express.static(path.join(__dirname, 'dist')));
 
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+});
+
+// Multer / request error handler (must be last)
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'Image is too large (max 15 MB).' });
+    }
+    return res.status(400).json({ error: err.message });
+  }
+
+  if (err && err.status && err.status < 500) {
+    return res.status(err.status).json({ error: err.message });
+  }
+
+  console.error(err);
+  res.status(500).json({ error: 'Internal Server Error' });
 });
 
 const PORT = process.env.PORT || 3000;
