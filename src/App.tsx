@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
-  Camera, Plus, X, Upload, ArrowLeft, CheckCircle2, FileText, 
+  Camera, Plus, X, Upload, ArrowLeft, CheckCircle2, SlidersHorizontal, 
   Calendar, ArrowRight, Building2, Sparkles, AlertCircle, 
   Trash2, ArrowLeftCircle, Utensils, Car, Monitor, MoreHorizontal, LogOut,
   ChevronDown, Settings, ShoppingBag, Coffee, Home, Zap, Heart, Gift, Briefcase, 
@@ -41,6 +41,35 @@ interface Profile {
 type ViewState = 'HOME' | 'CAPTURE' | 'SUCCESS' | 'STATS' | 'SETTINGS' | 'FAIL' | 'MANUAL';
 
 const CATEGORY_ICON_SIZE = 24;
+
+const padDatePart = (value: number) => String(value).padStart(2, '0');
+
+const toLocalISODate = (date: Date) =>
+  `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}`;
+
+const getDefaultDateRange = () => {
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const targetMonth = start.getMonth() - 1;
+  const lastDayOfTargetMonth = new Date(start.getFullYear(), targetMonth + 1, 0).getDate();
+
+  // Clamp month-end dates, e.g. Mar 31 -> Feb 28/29
+  start.setDate(Math.min(start.getDate(), lastDayOfTargetMonth));
+  start.setMonth(targetMonth);
+
+  return { start: toLocalISODate(start), end: toLocalISODate(today) };
+};
+
+const formatFilterDate = (iso: string) => {
+  const [year, month, day] = iso.split('-').map(Number);
+  if (!year || !month || !day) return iso;
+
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
 
 const ICON_MAP: Record<string, any> = {
   Utensils, Car, Monitor, MoreHorizontal, ShoppingBag, Coffee, Home, Zap, Heart, Gift, 
@@ -85,6 +114,8 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [currentTransaction, setCurrentTransaction] = useState<Transaction | null>(null);
   const [loading, setLoading] = useState(true);
+  const [dateFilter, setDateFilter] = useState(() => getDefaultDateRange());
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [focusedTransaction, setFocusedTransaction] = useState<Transaction | null>(null);
   const [showFullImage, setShowFullImage] = useState(false);
   const [isFullImageClosing, setIsFullImageClosing] = useState(false);
@@ -276,10 +307,19 @@ export default function App() {
             loading={loading} 
             onNew={() => setView('CAPTURE')} 
             onFocus={setFocusedTransaction} 
-            onStats={() => setView('STATS')} 
             onSettings={() => setView('SETTINGS')}
             formatAmount={formatAmount} 
             session={session}
+            dateFilter={dateFilter}
+            selectedCategories={selectedCategories}
+            onApplyFilter={(start: string, end: string, cats: string[]) => {
+              setDateFilter({ start, end });
+              setSelectedCategories(cats);
+            }}
+            onResetFilter={() => {
+              setDateFilter(getDefaultDateRange());
+              setSelectedCategories([]);
+            }}
           />
         </div>
       )}
@@ -387,10 +427,41 @@ export default function App() {
   );
 }
 
-function HomeView({ transactions, categories, loading, onNew, onFocus, onStats, onSettings, formatAmount, session }: any) {
+function HomeView({
+  transactions,
+  categories,
+  loading,
+  onNew,
+  onFocus,
+  onSettings,
+  formatAmount,
+  session,
+  dateFilter,
+  selectedCategories,
+  onApplyFilter,
+  onResetFilter,
+}: any) {
   const userName = session?.user?.user_metadata?.full_name || session?.user?.email?.split('@')[0] || 'User';
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  const filteredTransactions = useMemo(() => {
+    const selected = new Set(selectedCategories.map((c: string) => c.toLowerCase()));
+
+    return transactions.filter((t: any) => {
+      if (!t.date || t.date < dateFilter.start || t.date > dateFilter.end) return false;
+      if (selected.size > 0 && !selected.has((t.category || '').toLowerCase())) return false;
+      return true;
+    });
+  }, [transactions, dateFilter.start, dateFilter.end, selectedCategories]);
+
+  const defaultRange = getDefaultDateRange();
+  const isFilterActive =
+    selectedCategories.length > 0 ||
+    dateFilter.start !== defaultRange.start ||
+    dateFilter.end !== defaultRange.end;
+
   return (
-    <div className="flex flex-col h-full z-10">
+    <div className="relative flex flex-col h-full z-10">
       <header className="safe-top px-6 pt-[74px] pb-6 shrink-0">
         <div className="flex justify-between items-end">
           <div>
@@ -398,54 +469,273 @@ function HomeView({ transactions, categories, loading, onNew, onFocus, onStats, 
             <h1 className="text-4xl font-black tracking-tight translate-y-[13px]">Activity</h1>
           </div>
           <div className="flex gap-2">
-            <button onClick={onStats} className="p-3 glass-card rounded-2xl active:scale-95 transition-all border-white/10 translate-y-[15px]"><FileText className="text-neon-blue" size={20} /></button>
+            <button
+              onClick={() => setIsFilterOpen(true)}
+              aria-label="Filter transactions"
+              className="p-3 glass-card rounded-2xl active:scale-95 transition-all border-white/10 translate-y-[15px] relative"
+            >
+              <SlidersHorizontal className={isFilterActive ? 'text-neon-blue' : 'text-gray-400'} size={20} />
+              {selectedCategories.length > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-neon-blue text-black text-[10px] font-black flex items-center justify-center">
+                  {selectedCategories.length}
+                </span>
+              )}
+            </button>
             <button onClick={onSettings} className="p-3 glass-card rounded-2xl active:scale-95 transition-all border-white/10 translate-y-[15px]"><Settings className="text-gray-400" size={20} /></button>
           </div>
         </div>
       </header>
+
       <main className="flex-1 overflow-y-auto px-6 py-2">
         {loading ? (
           <div className="flex justify-center items-center h-full"><div className="w-12 h-12 border-4 border-neon-blue/20 border-t-neon-blue rounded-full animate-spin"></div></div>
         ) : (
-          <div className="space-y-4 pb-10">
-            {transactions.map((t: any) => {
-              const style = getCategoryStyle(t.category, categories);
-              const Icon = style.icon;
-              return (
-                <div key={t.id} onClick={() => onFocus(t)} className="glass-card p-5 group hover:bg-white/10 transition-all border-white/5 cursor-pointer active:scale-[0.98]">
-                  <div className="flex justify-between items-start mb-4">
-                    <div className="flex items-center gap-3">
-                      <div 
-                        className={`w-12 h-12 rounded-2xl flex items-center justify-center border border-white/10 ${style.bg}`}
-                        style={{ backgroundColor: style.isDynamic ? `${style.hex}33` : undefined }}
-                      >
-                        <Icon size={style.size} className={style.color} style={{ color: style.isDynamic ? style.hex : undefined }} />
+          <>
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-white/50">
+                  {formatFilterDate(dateFilter.start)} – {formatFilterDate(dateFilter.end)}
+                </p>
+                {selectedCategories.length > 0 && (
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/25 mt-1">
+                    {selectedCategories.length} {selectedCategories.length === 1 ? 'category' : 'categories'}
+                  </p>
+                )}
+              </div>
+              {isFilterActive && (
+                <button
+                  onClick={onResetFilter}
+                  className="text-[10px] font-black uppercase tracking-widest text-neon-blue/80 active:scale-95 transition-all"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-4 pb-10">
+              {filteredTransactions.length > 0 ? filteredTransactions.map((t: any) => {
+                const style = getCategoryStyle(t.category, categories);
+                const Icon = style.icon;
+                return (
+                  <div key={t.id} onClick={() => onFocus(t)} className="glass-card p-5 group hover:bg-white/10 transition-all border-white/5 cursor-pointer active:scale-[0.98]">
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="flex items-center gap-3">
+                        <div 
+                          className={`w-12 h-12 rounded-2xl flex items-center justify-center border border-white/10 ${style.bg}`}
+                          style={{ backgroundColor: style.isDynamic ? `${style.hex}33` : undefined }}
+                        >
+                          <Icon size={style.size} className={style.color} style={{ color: style.isDynamic ? style.hex : undefined }} />
+                        </div>
+                        <div>
+                          <p className="font-bold text-white text-lg leading-tight">{t.company}</p>
+                          <p 
+                            className={`text-xs font-medium tracking-wide ${style.color}`}
+                            style={{ color: style.isDynamic ? style.hex : undefined }}
+                          >{t.category}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-bold text-white text-lg leading-tight">{t.company}</p>
-                        <p 
-                          className={`text-xs font-medium tracking-wide ${style.color}`}
-                          style={{ color: style.isDynamic ? style.hex : undefined }}
-                        >{t.category}</p>
-                      </div>
+                      <p className="text-xl font-black text-white neon-text whitespace-nowrap">RM {formatAmount(t.amount)}</p>
                     </div>
-                    <p className="text-xl font-black text-white neon-text whitespace-nowrap">RM {formatAmount(t.amount)}</p>
+                    <div className="text-[10px] uppercase tracking-widest font-bold text-white/30 flex gap-2">
+                      <span>{t.date}</span>
+                      {t.time && <span className="text-neon-blue/50">• {t.time}</span>}
+                    </div>
                   </div>
-                  <div className="text-[10px] uppercase tracking-widest font-bold text-white/30 flex gap-2">
-                    <span>{t.date}</span>
-                    {t.time && <span className="text-neon-blue/50">• {t.time}</span>}
-                  </div>
+                );
+              }) : (
+                <div className="glass-card p-8 flex flex-col items-center justify-center border-white/5 mt-4">
+                  <Calendar size={32} className="text-white/60 mb-3" />
+                  <p className="text-xs font-bold uppercase tracking-widest text-white/40 text-center">No transactions in this range</p>
+                  <button
+                    onClick={() => setIsFilterOpen(true)}
+                    className="mt-4 text-[10px] font-black uppercase tracking-widest text-neon-blue active:scale-95 transition-all"
+                  >
+                    Adjust filter
+                  </button>
                 </div>
-              );
-            })}
-          </div>
+              )}
+            </div>
+          </>
         )}
       </main>
+
       <footer className="safe-bottom px-6 shrink-0 py-4">
         <button onClick={onNew} className="w-full h-16 bg-white text-black rounded-[2rem] font-black text-lg flex items-center justify-center gap-3 shadow-[0_0_30px_rgba(255,255,255,0.2)] active:scale-95 transition-all"><Plus size={24} strokeWidth={3} /> SCAN RECEIPT</button>
       </footer>
+
+      {isFilterOpen && (
+        <FilterSheet
+          categories={categories}
+          transactions={transactions}
+          initialStart={dateFilter.start}
+          initialEnd={dateFilter.end}
+          initialCategories={selectedCategories}
+          onApply={(start: string, end: string, cats: string[]) => {
+            onApplyFilter(start, end, cats);
+            setIsFilterOpen(false);
+          }}
+          onReset={() => {
+            onResetFilter();
+            setIsFilterOpen(false);
+          }}
+          onClose={() => setIsFilterOpen(false)}
+        />
+      )}
     </div>
   ); 
+}
+
+function FilterSheet({
+  categories,
+  transactions,
+  initialStart,
+  initialEnd,
+  initialCategories,
+  onApply,
+  onReset,
+  onClose,
+}: any) {
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
+  const [selected, setSelected] = useState<string[]>(initialCategories);
+
+  const categoryOptions = useMemo(() => {
+    const names = new Map<string, string>();
+
+    categories.forEach((c: any) => {
+      if (c?.name) names.set(c.name.toLowerCase(), c.name);
+    });
+
+    transactions.forEach((t: any) => {
+      if (t?.category && !names.has(t.category.toLowerCase())) {
+        names.set(t.category.toLowerCase(), t.category);
+      }
+    });
+
+    return Array.from(names.values()).sort((a, b) => a.localeCompare(b));
+  }, [categories, transactions]);
+
+  const isSelected = (name: string) =>
+    selected.some((c) => c.toLowerCase() === name.toLowerCase());
+
+  const toggleCategory = (name: string) => {
+    setSelected((prev) =>
+      prev.some((c) => c.toLowerCase() === name.toLowerCase())
+        ? prev.filter((c) => c.toLowerCase() !== name.toLowerCase())
+        : [...prev, name]
+    );
+  };
+
+  const rangeInvalid = !start || !end || start > end;
+
+  return (
+    <div
+      className="absolute inset-0 z-[150] flex flex-col justify-end bg-black/70 backdrop-blur-sm"
+      onClick={onClose}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="glass-card rounded-t-[2rem] rounded-b-none border-white/10 p-6 safe-bottom max-h-[85%] overflow-y-auto animate-slide-up"
+      >
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-xl font-black text-white">Filter Activity</h2>
+          <button
+            onClick={onClose}
+            aria-label="Close filter"
+            className="p-2 rounded-xl bg-white/5 border border-white/10 text-white/60 active:scale-95"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 mb-2">Date range</p>
+        <div className="flex gap-3">
+          <label className="flex-1 glass-card border-white/5 p-1 rounded-2xl">
+            <span className="block text-[9px] font-bold uppercase tracking-widest text-white/30 px-2 pt-2">From</span>
+            <input
+              type="date"
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+              className="w-full bg-transparent text-white text-sm font-bold p-2 pt-0 outline-none [color-scheme:dark]"
+            />
+          </label>
+          <label className="flex-1 glass-card border-white/5 p-1 rounded-2xl">
+            <span className="block text-[9px] font-bold uppercase tracking-widest text-white/30 px-2 pt-2">To</span>
+            <input
+              type="date"
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+              className="w-full bg-transparent text-white text-sm font-bold p-2 pt-0 outline-none [color-scheme:dark]"
+            />
+          </label>
+        </div>
+        {rangeInvalid && (
+          <p className="text-[10px] font-bold text-red-400 mt-2">End date must be on or after the start date.</p>
+        )}
+
+        <div className="flex items-center justify-between mt-5 mb-2">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Categories</p>
+          {selected.length > 0 && (
+            <button
+              onClick={() => setSelected([])}
+              className="text-[10px] font-black uppercase tracking-widest text-neon-blue/80 active:scale-95"
+            >
+              All
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2 mb-6">
+          {categoryOptions.map((name) => {
+            const style = getCategoryStyle(name, categories);
+            const Icon = style.icon;
+            const active = isSelected(name);
+
+            return (
+              <button
+                key={name}
+                onClick={() => toggleCategory(name)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-2xl border text-xs font-bold transition-all active:scale-95 ${
+                  active
+                    ? 'border-neon-blue/40 bg-neon-blue/15 text-white'
+                    : 'border-white/10 bg-white/5 text-white/60'
+                }`}
+              >
+                <Icon
+                  size={14}
+                  className={style.color}
+                  style={{ color: style.isDynamic ? style.hex : undefined }}
+                />
+                {name}
+              </button>
+            );
+          })}
+        </div>
+
+        {categoryOptions.length === 0 && (
+          <p className="text-xs text-white/40 mb-6">No categories yet.</p>
+        )}
+
+        <div className="flex gap-3">
+          <button
+            onClick={onReset}
+            className="flex-1 h-14 bg-white/5 border border-white/10 rounded-2xl text-white font-black text-sm active:scale-95 transition-all"
+          >
+            RESET
+          </button>
+          <button
+            onClick={() => onApply(start, end, selected)}
+            disabled={rangeInvalid}
+            className="flex-[2] h-14 bg-neon-blue text-black rounded-2xl font-black text-sm active:scale-95 transition-all disabled:opacity-40"
+          >
+            APPLY FILTER
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function CaptureView({ onBack, onSuccess, onFail, onManual, session }: any) {
