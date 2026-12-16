@@ -4,7 +4,7 @@ import {
   Calendar, ArrowRight, Building2, Sparkles, AlertCircle,
   Trash2, ArrowLeftCircle, Utensils, Car, Monitor, MoreHorizontal, LogOut,
   ChevronDown, Settings, ShoppingBag, Coffee, Home, Zap, Heart, Gift, Briefcase,
-  Gamepad2, Music, Plane, Dumbbell, Palette, Save, Trash
+  Gamepad2, Music, Plane, Dumbbell, Palette, Save, Trash, DollarSign, Receipt
 } from 'lucide-react';
 import { supabase } from "./supabase";
 import { SmokeyBackground, LoginForm, SignUpForm, VerifyRedirect } from "./login-form";
@@ -73,7 +73,7 @@ const formatFilterDate = (iso: string) => {
 
 const ICON_MAP: Record<string, any> = {
   Utensils, Car, Monitor, MoreHorizontal, ShoppingBag, Coffee, Home, Zap, Heart, Gift,
-  Briefcase, Gamepad2, Music, Plane, Dumbbell, Palette
+  Briefcase, Gamepad2, Music, Plane, Dumbbell, Palette, DollarSign, Receipt
 };
 
 const getCategoryStyle = (category: string, categories: Category[] = []) => {
@@ -812,7 +812,7 @@ function CaptureView({ onBack, onSuccess, onFail, onManual, session }: any) {
   return (
     <div className="flex flex-col h-full z-10">
       <header className="safe-top p-6 flex items-center justify-between shrink-0">
-        <button onClick={onBack} className="p-3 glass-card !rounded-2xl border-white/5"><ArrowLeft size={20} /></button>
+        <button onClick={onBack} className="p-3 glass-card !rounded-2xl border-white/5 translate-y-[15px]"><ArrowLeft size={20} /></button>
         <div className="w-12"></div>
       </header>
 
@@ -1261,7 +1261,22 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
   const [newCatIcon, setNewCatIcon] = useState("ShoppingBag");
   const [isAdding, setIsAdding] = useState(false);
 
-  const colors = ["#00f2ff", "#bc13fe", "#4ade80", "#facc15", "#60a5fa", "#f87171", "#fb923c", "#a78bfa"];
+  const colors = [
+    "#00f2ff", // cyan
+    "#bc13fe", // purple
+    "#4ade80", // green
+    "#facc15", // yellow
+    "#60a5fa", // blue
+    "#f87171", // red
+    "#fb923c", // orange
+    "#a78bfa", // violet
+    "#a3e635", // lime      
+    "#2dd4bf", // teal     
+    "#6366f1", // indigo    
+    "#f472b6", // pink      
+    "#b45309", // brown     
+    "#94a3b8", // slate    
+  ];
   const wallpaperColors = ["#1E40AF", "#4C1D95", "#064E3B", "#7C2D12", "#000000", "#111827"];
   const icons = Object.keys(ICON_MAP);
 
@@ -1320,12 +1335,12 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
         {/* Wallpaper Section */}
         <section>
           <p className="text-xs font-bold text-white/40 uppercase tracking-widest mb-4">Background Theme</p>
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+          <div className="flex flex-wrap justify-center gap-3 pb-2">
             {wallpaperColors.map(color => (
               <button
                 key={color}
                 onClick={() => handleUpdateWallpaper(color)}
-                className={`w-12 h-12 rounded-full border-2 transition-all ${profile?.wallpaper_color === color ? 'border-white scale-110 shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'border-white/10'}`}
+                className={`w-10 h-10 rounded-full border-2 transition-all ${profile?.wallpaper_color === color ? 'border-white scale-110 shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'border-white/10'}`}
                 style={{ backgroundColor: color }}
               />
             ))}
@@ -1368,7 +1383,7 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
 
               <div>
                 <p className="text-[10px] font-black text-white/30 uppercase mb-3">Pick Color</p>
-                <div className="flex flex-wrap gap-3">
+                <div className="grid grid-cols-7 gap-3 justify-items-center">
                   {colors.map(color => (
                     <button
                       key={color}
