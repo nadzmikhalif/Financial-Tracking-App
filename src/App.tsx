@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { 
-  Camera, Plus, X, Upload, ArrowLeft, CheckCircle2, SlidersHorizontal, 
-  Calendar, ArrowRight, Building2, Sparkles, AlertCircle, 
+import {
+  Camera, Plus, X, Upload, ArrowLeft, CheckCircle2, SlidersHorizontal,
+  Calendar, ArrowRight, Building2, Sparkles, AlertCircle,
   Trash2, ArrowLeftCircle, Utensils, Car, Monitor, MoreHorizontal, LogOut,
-  ChevronDown, Settings, ShoppingBag, Coffee, Home, Zap, Heart, Gift, Briefcase, 
+  ChevronDown, Settings, ShoppingBag, Coffee, Home, Zap, Heart, Gift, Briefcase,
   Gamepad2, Music, Plane, Dumbbell, Palette, Save, Trash
 } from 'lucide-react';
 import { supabase } from "./supabase";
@@ -72,7 +72,7 @@ const formatFilterDate = (iso: string) => {
 };
 
 const ICON_MAP: Record<string, any> = {
-  Utensils, Car, Monitor, MoreHorizontal, ShoppingBag, Coffee, Home, Zap, Heart, Gift, 
+  Utensils, Car, Monitor, MoreHorizontal, ShoppingBag, Coffee, Home, Zap, Heart, Gift,
   Briefcase, Gamepad2, Music, Plane, Dumbbell, Palette
 };
 
@@ -81,11 +81,11 @@ const getCategoryStyle = (category: string, categories: Category[] = []) => {
   if (dynamicCat) {
     const Icon = ICON_MAP[dynamicCat.icon] || MoreHorizontal;
     // Map hex to tailwind-like bg if possible, or use inline style
-    return { 
-      color: `text-[${dynamicCat.color}]`, 
-      hex: dynamicCat.color, 
+    return {
+      color: `text-[${dynamicCat.color}]`,
+      hex: dynamicCat.color,
       bg: ``, // We'll use inline styles for better control
-      icon: Icon, 
+      icon: Icon,
       size: 24,
       isDynamic: true
     };
@@ -224,7 +224,7 @@ export default function App() {
   const handleDelete = async (id: number) => {
     if (window.confirm('Delete this record?')) {
       try {
-        const res = await fetch(`/api/transactions/${id}`, { 
+        const res = await fetch(`/api/transactions/${id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${session?.access_token}` }
         });
@@ -268,9 +268,9 @@ export default function App() {
         <SmokeyBackground className="absolute inset-0" />
         <div className="relative z-10 flex items-center justify-center w-full h-full p-4 -translate-y-[10px]">
           {isVerifyView ? (
-            <VerifyRedirect onFinish={() => { 
-              setIsVerifyView(false); 
-              setIsLoginView(true); 
+            <VerifyRedirect onFinish={() => {
+              setIsVerifyView(false);
+              setIsLoginView(true);
             }} />
           ) : isLoginView ? (
             <LoginForm onToggle={() => setIsLoginView(false)} />
@@ -283,32 +283,32 @@ export default function App() {
   }
 
   return (
-    <div 
+    <div
       className="h-[100dvh] w-full max-w-md mx-auto bg-space-black relative overflow-hidden flex flex-col font-sans"
       onTouchStart={handleGlobalTouchStart}
       onTouchMove={handleGlobalTouchMove}
     >
       <SmokeyBackground color={profile?.wallpaper_color || '#1E40AF'} backdropBlurAmount="none" className="opacity-40" />
-      
-      <div 
+
+      <div
         className="bubble-glow w-64 h-64 top-[-10%] left-[-20%] animate-pulse-slow"
         style={{ backgroundColor: `${profile?.wallpaper_color || '#00f2ff'}1a` }}
       ></div>
-      <div 
+      <div
         className="bubble-glow w-64 h-64 bottom-[10%] right-[-20%] animate-pulse-slow"
         style={{ backgroundColor: `${profile?.wallpaper_color || '#bc13fe'}1a` }}
       ></div>
 
       {view === 'HOME' && (
         <div className="animate-slide-in-left h-full w-full">
-          <HomeView 
-            transactions={transactions} 
+          <HomeView
+            transactions={transactions}
             categories={categories}
-            loading={loading} 
-            onNew={() => setView('CAPTURE')} 
-            onFocus={setFocusedTransaction} 
+            loading={loading}
+            onNew={() => setView('CAPTURE')}
+            onFocus={setFocusedTransaction}
             onSettings={() => setView('SETTINGS')}
-            formatAmount={formatAmount} 
+            formatAmount={formatAmount}
             session={session}
             dateFilter={dateFilter}
             selectedCategories={selectedCategories}
@@ -332,25 +332,25 @@ export default function App() {
 
       {view === 'SETTINGS' && (
         <div className="animate-slide-in-right h-full w-full">
-          <SettingsView 
-            profile={profile} 
-            categories={categories} 
-            onBack={() => setView('HOME')} 
-            onLogout={() => supabase.auth.signOut()} 
+          <SettingsView
+            profile={profile}
+            categories={categories}
+            onBack={() => setView('HOME')}
+            onLogout={() => supabase.auth.signOut()}
             onUpdateProfile={(p: any) => setProfile(p)}
             onUpdateCategories={() => fetchCategories()}
             session={session}
           />
         </div>
       )}
-      
+
       {view === 'CAPTURE' && (
-        <CaptureView 
-          onBack={() => setView('HOME')} 
+        <CaptureView
+          onBack={() => setView('HOME')}
           onSuccess={(data: any) => {
             setCurrentTransaction(data);
             setView('SUCCESS');
-          }} 
+          }}
           onFail={() => setView('FAIL')}
           onManual={() => setView('MANUAL')}
           session={session}
@@ -358,8 +358,8 @@ export default function App() {
       )}
 
       {view === 'MANUAL' && (
-        <ManualView 
-          onBack={() => setView('CAPTURE')} 
+        <ManualView
+          onBack={() => setView('CAPTURE')}
           onSuccess={(data: any) => {
             setCurrentTransaction(data);
             setView('SUCCESS');
@@ -389,36 +389,36 @@ export default function App() {
               </div>
             )}
             <div onClick={(e) => e.stopPropagation()} className="w-full glass-card p-6 animate-in zoom-in-95 duration-200 cursor-default border-white/10">
-               <div className="flex flex-col items-center text-center mb-6">
-                  {focusedTransaction.image_url ? (
-                    <div onClick={() => setShowFullImage(true)} className="w-full mb-6 rounded-2xl overflow-hidden border border-white/10 glass-card h-40 cursor-zoom-in group relative">
-                      <img src={focusedTransaction.image_url} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt="Receipt" />
-                    </div>
-                  ) : (
-                    <div 
-                      className={`w-12 h-12 rounded-2xl flex items-center justify-center border border-white/10 mb-4`}
-                      style={{ backgroundColor: style.isDynamic ? `${style.hex}33` : undefined }}
-                    >
-                      <Icon size={style.size} className={style.color} style={{ color: style.isDynamic ? style.hex : undefined }} />
-                    </div>
-                  )}
-                  <h2 className="text-2xl font-black text-white leading-tight">{focusedTransaction.company}</h2>
-                  <p className={`${style.color} text-xs font-bold uppercase tracking-widest mt-1`} style={{ color: style.isDynamic ? style.hex : undefined }}>{focusedTransaction.category}</p>
-               </div>
-               <div className="space-y-4 mb-10">
-                  <div className="flex justify-between items-center py-3 border-b border-white/5">
-                     <span className="text-white/40 text-xs font-bold uppercase">Amount</span>
-                     <span className="text-2xl font-black text-white neon-text whitespace-nowrap">RM {formatAmount(focusedTransaction.amount)}</span>
+              <div className="flex flex-col items-center text-center mb-6">
+                {focusedTransaction.image_url ? (
+                  <div onClick={() => setShowFullImage(true)} className="w-full mb-6 rounded-2xl overflow-hidden border border-white/10 glass-card h-40 cursor-zoom-in group relative">
+                    <img src={focusedTransaction.image_url} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt="Receipt" />
                   </div>
-                  <div className="flex justify-between items-center py-3 border-b border-white/5">
-                     <span className="text-white/40 text-xs font-bold uppercase">Date</span>
-                     <span className="text-white/80 font-bold">{focusedTransaction.date} {focusedTransaction.time && <span className="ml-2 text-neon-blue/60">{focusedTransaction.time}</span>}</span>
+                ) : (
+                  <div
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center border border-white/10 mb-4`}
+                    style={{ backgroundColor: style.isDynamic ? `${style.hex}33` : undefined }}
+                  >
+                    <Icon size={style.size} className={style.color} style={{ color: style.isDynamic ? style.hex : undefined }} />
                   </div>
-               </div>
-               <div className="grid grid-cols-2 gap-4">
-                  <button onClick={() => setFocusedTransaction(null)} className="flex items-center justify-center gap-2 py-4 bg-white/5 border border-white/10 rounded-2xl text-white font-bold active:scale-95 transition-all"><ArrowLeftCircle size={20} /> BACK</button>
-                  <button onClick={() => handleDelete(focusedTransaction.id)} className="flex items-center justify-center gap-2 py-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-bold active:scale-95 transition-all"><Trash2 size={20} /> DELETE</button>
-               </div>
+                )}
+                <h2 className="text-2xl font-black text-white leading-tight">{focusedTransaction.company}</h2>
+                <p className={`${style.color} text-xs font-bold uppercase tracking-widest mt-1`} style={{ color: style.isDynamic ? style.hex : undefined }}>{focusedTransaction.category}</p>
+              </div>
+              <div className="space-y-4 mb-10">
+                <div className="flex justify-between items-center py-3 border-b border-white/5">
+                  <span className="text-white/40 text-xs font-bold uppercase">Amount</span>
+                  <span className="text-2xl font-black text-white neon-text whitespace-nowrap">RM {formatAmount(focusedTransaction.amount)}</span>
+                </div>
+                <div className="flex justify-between items-center py-3 border-b border-white/5">
+                  <span className="text-white/40 text-xs font-bold uppercase">Date</span>
+                  <span className="text-white/80 font-bold">{focusedTransaction.date} {focusedTransaction.time && <span className="ml-2 text-neon-blue/60">{focusedTransaction.time}</span>}</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <button onClick={() => setFocusedTransaction(null)} className="flex items-center justify-center gap-2 py-4 bg-white/5 border border-white/10 rounded-2xl text-white font-bold active:scale-95 transition-all"><ArrowLeftCircle size={20} /> BACK</button>
+                <button onClick={() => handleDelete(focusedTransaction.id)} className="flex items-center justify-center gap-2 py-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-bold active:scale-95 transition-all"><Trash2 size={20} /> DELETE</button>
+              </div>
             </div>
           </div>
         );
@@ -443,6 +443,28 @@ function HomeView({
 }: any) {
   const userName = session?.user?.user_metadata?.full_name || session?.user?.email?.split('@')[0] || 'User';
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isFilterClosing, setIsFilterClosing] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+  }, []);
+
+  const openFilter = () => {
+    setIsFilterClosing(false);
+    setIsFilterOpen(true);
+  };
+
+  const closeFilter = () => {
+    if (isFilterClosing) return;
+
+    setIsFilterClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      setIsFilterOpen(false);
+      setIsFilterClosing(false);
+      closeTimer.current = null;
+    }, 220);
+  };
 
   const filteredTransactions = useMemo(() => {
     const selected = new Set(selectedCategories.map((c: string) => c.toLowerCase()));
@@ -470,7 +492,7 @@ function HomeView({
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => setIsFilterOpen(true)}
+              onClick={openFilter}
               aria-label="Filter transactions"
               className="p-3 glass-card rounded-2xl active:scale-95 transition-all border-white/10 translate-y-[15px] relative"
             >
@@ -520,7 +542,7 @@ function HomeView({
                   <div key={t.id} onClick={() => onFocus(t)} className="glass-card p-5 group hover:bg-white/10 transition-all border-white/5 cursor-pointer active:scale-[0.98]">
                     <div className="flex justify-between items-start mb-4">
                       <div className="flex items-center gap-3">
-                        <div 
+                        <div
                           className={`w-12 h-12 rounded-2xl flex items-center justify-center border border-white/10 ${style.bg}`}
                           style={{ backgroundColor: style.isDynamic ? `${style.hex}33` : undefined }}
                         >
@@ -528,7 +550,7 @@ function HomeView({
                         </div>
                         <div>
                           <p className="font-bold text-white text-lg leading-tight">{t.company}</p>
-                          <p 
+                          <p
                             className={`text-xs font-medium tracking-wide ${style.color}`}
                             style={{ color: style.isDynamic ? style.hex : undefined }}
                           >{t.category}</p>
@@ -570,19 +592,20 @@ function HomeView({
           initialStart={dateFilter.start}
           initialEnd={dateFilter.end}
           initialCategories={selectedCategories}
+          isClosing={isFilterClosing}
           onApply={(start: string, end: string, cats: string[]) => {
             onApplyFilter(start, end, cats);
-            setIsFilterOpen(false);
+            closeFilter();
           }}
           onReset={() => {
             onResetFilter();
-            setIsFilterOpen(false);
+            closeFilter();
           }}
-          onClose={() => setIsFilterOpen(false)}
+          onClose={closeFilter}
         />
       )}
     </div>
-  ); 
+  );
 }
 
 function FilterSheet({
@@ -591,6 +614,7 @@ function FilterSheet({
   initialStart,
   initialEnd,
   initialCategories,
+  isClosing,
   onApply,
   onReset,
   onClose,
@@ -630,14 +654,20 @@ function FilterSheet({
 
   return (
     <div
-      className="absolute inset-0 z-[150] flex flex-col justify-end bg-black/70 backdrop-blur-sm"
+      className="absolute inset-0 z-[150] flex flex-col justify-end"
       onClick={onClose}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
     >
       <div
+        className={`absolute inset-0 bg-black/70 backdrop-blur-sm transition-opacity duration-200 ${isClosing ? 'opacity-0' : 'opacity-100'
+          }`}
+      />
+
+      <div
         onClick={(e) => e.stopPropagation()}
-        className="glass-card rounded-t-[2rem] rounded-b-none border-white/10 p-6 safe-bottom max-h-[85%] overflow-y-auto animate-slide-up"
+        className={`relative glass-card rounded-t-[2rem] rounded-b-none border-white/10 p-6 safe-bottom max-h-[85%] overflow-y-auto ${isClosing ? 'animate-slide-down' : 'animate-slide-up'
+          }`}
       >
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-black text-white">Filter Activity</h2>
@@ -697,11 +727,10 @@ function FilterSheet({
               <button
                 key={name}
                 onClick={() => toggleCategory(name)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-2xl border text-xs font-bold transition-all active:scale-95 ${
-                  active
-                    ? 'border-neon-blue/40 bg-neon-blue/15 text-white'
-                    : 'border-white/10 bg-white/5 text-white/60'
-                }`}
+                className={`flex items-center gap-2 px-3 py-2 rounded-2xl border text-xs font-bold transition-all active:scale-95 ${active
+                  ? 'border-neon-blue/40 bg-neon-blue/15 text-white'
+                  : 'border-white/10 bg-white/5 text-white/60'
+                  }`}
               >
                 <Icon
                   size={14}
@@ -761,8 +790,8 @@ function CaptureView({ onBack, onSuccess, onFail, onManual, session }: any) {
     const formData = new FormData();
     formData.append('image', selectedImage);
     try {
-      const response = await fetch('/api/upload', { 
-        method: 'POST', 
+      const response = await fetch('/api/upload', {
+        method: 'POST',
         body: formData,
         headers: { 'Authorization': `Bearer ${session?.access_token}` }
       });
@@ -776,7 +805,7 @@ function CaptureView({ onBack, onSuccess, onFail, onManual, session }: any) {
           alert(data.aiError || data.error || 'Processing Failed');
         }
       }
-    } catch (err) { alert('Network Error'); } 
+    } catch (err) { alert('Network Error'); }
     finally { setIsProcessing(false); }
   };
 
@@ -786,7 +815,7 @@ function CaptureView({ onBack, onSuccess, onFail, onManual, session }: any) {
         <button onClick={onBack} className="p-3 glass-card !rounded-2xl border-white/5"><ArrowLeft size={20} /></button>
         <div className="w-12"></div>
       </header>
-      
+
       <main className="flex-1 flex flex-col items-center justify-center p-6 min-h-0">
         {!previewUrl && (
           <p className="text-xs font-black tracking-[0.3em] text-white/40 uppercase mb-8 text-center">Choose Upload Option</p>
@@ -841,7 +870,7 @@ function CaptureView({ onBack, onSuccess, onFail, onManual, session }: any) {
         <input type="file" accept="image/*" capture="environment" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
         <input type="file" accept="image/*" ref={galleryInputRef} onChange={handleFileChange} className="hidden" />
       </main>
-      
+
       <footer className="safe-bottom px-6 shrink-0 py-4">
         {selectedImage && (
           <button onClick={handleUpload} disabled={isProcessing} className="w-full h-16 bg-neon-blue text-black rounded-[2rem] font-black text-lg flex items-center justify-center gap-3 shadow-[0_0_40px_rgba(0,242,255,0.3)] disabled:opacity-50 transition-all">
@@ -864,7 +893,7 @@ function CaptureView({ onBack, onSuccess, onFail, onManual, session }: any) {
         }
       `}</style>
     </div>
-  ); 
+  );
 }
 
 function SuccessView({ transaction, categories, onDone, formatAmount }: any) {
@@ -875,12 +904,12 @@ function SuccessView({ transaction, categories, onDone, formatAmount }: any) {
       <main className="flex-1 px-8 flex flex-col items-center justify-center text-center">
         <div className="w-24 h-24 rounded-full flex items-center justify-center mb-8 border border-neon-blue/30 bg-neon-blue/10"><CheckCircle2 size={48} className="text-neon-blue" /></div>
         <h1 className="text-3xl font-black mb-8">Transaction Added</h1>
-        
+
         <div className="w-full glass-card p-6 space-y-4 border-white/10 text-left mt-4">
           <div className="flex justify-between items-center"><span className="text-white/50 text-xs font-bold uppercase text-left">Vendor</span><span className="font-black text-white text-lg text-right">{transaction.company}</span></div>
           <div className="flex justify-between items-center">
             <span className="text-white/50 text-xs font-bold uppercase text-left">Category</span>
-            <span 
+            <span
               className={`${style.isDynamic ? '' : style.bg} ${style.color} px-3 py-1 rounded-full text-[10px] font-black uppercase text-right`}
               style={{ backgroundColor: style.isDynamic ? `${style.hex}33` : undefined, color: style.isDynamic ? style.hex : undefined }}
             >{transaction.category}</span>
@@ -927,7 +956,7 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
     e.preventDefault();
     if (!company || !amount || !date || !time || !category) return;
     setIsSubmitting(true);
-    
+
     const formData = new FormData();
     formData.append('company', company);
     formData.append('amount', amount);
@@ -941,7 +970,7 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
     try {
       const response = await fetch('/api/transactions/manual', {
         method: 'POST',
-        headers: { 
+        headers: {
           'Authorization': `Bearer ${session?.access_token}`
           // Note: Do not set Content-Type header when sending FormData
         },
@@ -970,9 +999,9 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
           <div className="space-y-3">
             <div className="glass-card py-2.5 px-4 border-white/5 space-y-1">
               <label className="text-[10px] font-black uppercase text-white/30 tracking-widest">Company / Vendor</label>
-              <input 
-                type="text" 
-                value={company} 
+              <input
+                type="text"
+                value={company}
                 onChange={(e) => setCompany(e.target.value)}
                 placeholder="Where did you spend?"
                 required
@@ -982,10 +1011,10 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
 
             <div className="glass-card py-2.5 px-4 border-white/5 space-y-0.5">
               <label className="text-[10px] font-black uppercase text-white/30 tracking-widest">Amount (RM)</label>
-              <input 
-                type="number" 
+              <input
+                type="number"
                 step="0.01"
-                value={amount} 
+                value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
                 required
@@ -996,9 +1025,9 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
             <div className="grid grid-cols-2 gap-3">
               <div className="glass-card py-2.5 px-4 border-white/5 space-y-1">
                 <label className="text-[10px] font-black uppercase text-white/30 tracking-widest">Date</label>
-                <input 
-                  type="date" 
-                  value={date} 
+                <input
+                  type="date"
+                  value={date}
                   onChange={(e) => setDate(e.target.value)}
                   required
                   className="w-full bg-transparent text-white font-bold outline-none [color-scheme:dark]"
@@ -1006,9 +1035,9 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
               </div>
               <div className="glass-card py-2.5 px-4 border-white/5 space-y-1">
                 <label className="text-[10px] font-black uppercase text-white/30 tracking-widest">Time</label>
-                <input 
-                  type="time" 
-                  value={time} 
+                <input
+                  type="time"
+                  value={time}
                   onChange={(e) => setTime(e.target.value)}
                   required
                   className="w-full bg-transparent text-white font-bold outline-none [color-scheme:dark]"
@@ -1018,8 +1047,8 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
 
             <div className="glass-card py-2.5 px-4 border-white/5 space-y-1 relative">
               <label className="text-[10px] font-black uppercase text-white/30 tracking-widest">Category</label>
-              <select 
-                value={category} 
+              <select
+                value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full bg-transparent text-white font-bold outline-none appearance-none"
               >
@@ -1044,7 +1073,7 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
             {/* Image Upload Section (Optional) - Now at bottom and more compact */}
             <div className="glass-card py-2.5 px-4 border-white/5 space-y-2">
               <label className="text-[10px] font-black uppercase text-white/30 tracking-widest block">Receipt Image (Optional)</label>
-              <div 
+              <div
                 onClick={() => fileInputRef.current?.click()}
                 className="w-full h-20 rounded-2xl border-2 border-dashed border-white/10 flex flex-col items-center justify-center cursor-pointer hover:bg-white/5 transition-all overflow-hidden relative"
               >
@@ -1057,7 +1086,7 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
                   </div>
                 )}
                 {previewUrl && (
-                  <button 
+                  <button
                     onClick={(e) => { e.stopPropagation(); setSelectedImage(null); setPreviewUrl(null); }}
                     className="absolute top-1 right-1 p-1.5 bg-black/60 rounded-xl border border-white/10"
                   >
@@ -1072,9 +1101,9 @@ function ManualView({ onBack, onSuccess, categories, session }: any) {
       </main>
 
       <footer className="safe-bottom px-6 shrink-0 py-4">
-        <button 
-          onClick={handleSubmit} 
-          disabled={isSubmitting || !company || !amount} 
+        <button
+          onClick={handleSubmit}
+          disabled={isSubmitting || !company || !amount}
           className="w-full h-16 bg-white text-black rounded-[2rem] font-black text-lg flex items-center justify-center gap-3 shadow-[0_0_30px_rgba(255,255,255,0.2)] disabled:opacity-50 active:scale-95 transition-all"
         >
           {isSubmitting ? <div className="w-6 h-6 border-4 border-black/20 border-t-black rounded-full animate-spin"></div> : <><Save size={24} /> SAVE TRANSACTION</>}
@@ -1094,21 +1123,21 @@ function StatsView({ transactions, categories, onBack, formatAmount }: any) {
     if (t.aiError) return false;
     if (!t.date) return false;
     const [year, month] = t.date.split('-').map(Number);
-    
+
     const yearMatches = year === selectedYear;
     const monthMatches = selectedMonth === 'ALL' || (month - 1) === selectedMonth;
-    
+
     return yearMatches && monthMatches;
   });
 
   const totalAmount = filteredTransactions.reduce((sum: number, t: any) => sum + parseFloat(t.amount || '0'), 0);
   const categoryTotals: any = {};
   filteredTransactions.forEach((t: any) => { categoryTotals[t.category] = (categoryTotals[t.category] || 0) + parseFloat(t.amount || '0'); });
-  const categoryStats = Object.entries(categoryTotals).map(([name, amount]: any) => ({ 
-    name, 
-    amount, 
-    percentage: totalAmount > 0 ? (amount / totalAmount) * 100 : 0, 
-    style: getCategoryStyle(name, categories) 
+  const categoryStats = Object.entries(categoryTotals).map(([name, amount]: any) => ({
+    name,
+    amount,
+    percentage: totalAmount > 0 ? (amount / totalAmount) * 100 : 0,
+    style: getCategoryStyle(name, categories)
   })).sort((a, b) => b.amount - a.amount);
 
   // Donut chart calculations
@@ -1121,12 +1150,12 @@ function StatsView({ transactions, categories, onBack, formatAmount }: any) {
       <header className="safe-top p-6 flex items-center justify-center shrink-0"><p className="text-s font-black tracking-[0.3em] text-white/40 uppercase translate-y-[25px]">Spendings Summary</p></header>
       <main className="flex-1 overflow-y-auto px-6 py-2">
         <div className="flex flex-col items-center mb-10">
-          
+
           {/* Month/Year Filter */}
           <div className="w-full flex gap-3 mb-8">
             <div className="flex-1 glass-card p-1 border-white/5 relative translate-y-[12px]">
-              <select 
-                value={selectedMonth} 
+              <select
+                value={selectedMonth}
                 onChange={(e) => {
                   const val = e.target.value;
                   setSelectedMonth(val === 'ALL' ? 'ALL' : parseInt(val));
@@ -1143,9 +1172,9 @@ function StatsView({ transactions, categories, onBack, formatAmount }: any) {
               </div>
             </div>
             <div className="w-28 glass-card p-1 border-white/5 translate-y-[12px]">
-              <input 
-                type="number" 
-                value={selectedYear} 
+              <input
+                type="number"
+                value={selectedYear}
                 onChange={(e) => setSelectedYear(parseInt(e.target.value))}
                 className="w-full bg-transparent text-white text-sm font-bold p-3 outline-none"
                 placeholder="Year"
@@ -1198,7 +1227,7 @@ function StatsView({ transactions, categories, onBack, formatAmount }: any) {
               return (
                 <div key={i} className="glass-card p-4 flex items-center justify-between border-white/5">
                   <div className="flex items-center gap-4">
-                    <div 
+                    <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center bg-white/5 ${stat.style.color}`}
                       style={{ color: stat.style.isDynamic ? stat.style.hex : undefined }}
                     >
@@ -1239,7 +1268,7 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
   const handleUpdateWallpaper = async (color: string) => {
     const res = await fetch('/api/profile', {
       method: 'PATCH',
-      headers: { 
+      headers: {
         'Authorization': `Bearer ${session?.access_token}`,
         'Content-Type': 'application/json'
       },
@@ -1253,7 +1282,7 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
     setIsAdding(true);
     const res = await fetch('/api/categories', {
       method: 'POST',
-      headers: { 
+      headers: {
         'Authorization': `Bearer ${session?.access_token}`,
         'Content-Type': 'application/json'
       },
@@ -1287,14 +1316,14 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
         <div className="w-12"></div>
       </header>
       <main className="flex-1 overflow-y-auto px-6 py-2 space-y-10">
-        
+
         {/* Wallpaper Section */}
         <section>
           <p className="text-xs font-bold text-white/40 uppercase tracking-widest mb-4">Background Theme</p>
           <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
             {wallpaperColors.map(color => (
-              <button 
-                key={color} 
+              <button
+                key={color}
                 onClick={() => handleUpdateWallpaper(color)}
                 className={`w-12 h-12 rounded-full border-2 transition-all ${profile?.wallpaper_color === color ? 'border-white scale-110 shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'border-white/10'}`}
                 style={{ backgroundColor: color }}
@@ -1329,20 +1358,20 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
           <div className="glass-card p-6 border-white/10 space-y-6">
             <p className="text-sm font-black text-white/80 uppercase">Add New Category</p>
             <div className="space-y-4">
-              <input 
-                type="text" 
-                value={newCatName} 
+              <input
+                type="text"
+                value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 placeholder="Category Name"
                 className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white font-bold outline-none focus:border-neon-blue transition-all"
               />
-              
+
               <div>
                 <p className="text-[10px] font-black text-white/30 uppercase mb-3">Pick Color</p>
                 <div className="flex flex-wrap gap-3">
                   {colors.map(color => (
-                    <button 
-                      key={color} 
+                    <button
+                      key={color}
                       onClick={() => setNewCatColor(color)}
                       className={`w-8 h-8 rounded-full border-2 transition-all ${newCatColor === color ? 'border-white scale-110' : 'border-white/10'}`}
                       style={{ backgroundColor: color }}
@@ -1357,8 +1386,8 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
                   {icons.map(iconName => {
                     const IconComp = ICON_MAP[iconName];
                     return (
-                      <button 
-                        key={iconName} 
+                      <button
+                        key={iconName}
                         onClick={() => setNewCatIcon(iconName)}
                         className={`p-2 rounded-xl border transition-all flex items-center justify-center ${newCatIcon === iconName ? 'bg-white/10 border-white text-white' : 'bg-white/5 border-white/5 text-white/30'}`}
                       >
@@ -1369,7 +1398,7 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
                 </div>
               </div>
 
-              <button 
+              <button
                 onClick={handleAddCategory}
                 disabled={isAdding || !newCatName}
                 className="w-full py-4 bg-neon-blue text-black font-black rounded-xl active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
@@ -1382,7 +1411,7 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
 
         {/* Logout Section */}
         <section className="pt-4 pb-10">
-          <button 
+          <button
             onClick={onLogout}
             className="w-full py-5 bg-red-500/10 border border-red-500/20 text-red-400 font-black rounded-2xl flex items-center justify-center gap-3 active:scale-95 transition-all"
           >
@@ -1401,7 +1430,7 @@ function FailView({ onRetry, onBack }: any) {
         <div className="w-24 h-24 rounded-full flex items-center justify-center mb-8 border border-red-500/30 bg-red-500/10"><AlertCircle size={48} className="text-red-400" /></div>
         <h1 className="text-3xl font-black mb-4 text-white">Invalid Receipt</h1>
         <p className="text-white/60 mb-8 leading-relaxed">The image you uploaded does not appear to be a valid receipt, bill, or invoice. Please try again with a clearer photo of a physical receipt.</p>
-        
+
         <div className="w-full glass-card p-6 border-white/10 text-left space-y-3">
           <p className="text-[10px] font-black uppercase text-white/30 tracking-widest">Tips for better scans:</p>
           <ul className="text-sm text-white/80 space-y-2">
