@@ -267,17 +267,69 @@ app.post('/api/categories', authenticate, async (req, res) => {
 // PATCH API: Update a category
 app.patch('/api/categories/:id', authenticate, async (req, res) => {
   if (!supabase) return res.status(503).json({ error: 'Supabase connection not configured' });
-  
-  const { name, color, icon } = req.body;
+
+  const categoryId = req.params.id;
+  const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+  const { color, icon } = req.body;
+
+  if (!name || !color || !icon) {
+    return res.status(400).json({ error: 'Name, color and icon are required.' });
+  }
+
+  // 1. Load the existing category (and verify ownership)
+  const { data: existing, error: fetchError } = await supabase
+    .from('categories')
+    .select('id, name')
+    .eq('id', categoryId)
+    .eq('user_id', req.user.id)
+    .maybeSingle();
+
+  if (fetchError) return res.status(500).json({ error: 'Failed to fetch category' });
+  if (!existing) return res.status(404).json({ error: 'Category not found' });
+
+  // 2. Reject duplicate color + icon combos (exclude this category)
+  const { data: duplicate, error: checkError } = await supabase
+    .from('categories')
+    .select('id')
+    .eq('user_id', req.user.id)
+    .eq('color', color)
+    .eq('icon', icon)
+    .neq('id', categoryId)
+    .maybeSingle();
+
+  if (checkError) return res.status(500).json({ error: 'Database check failed' });
+  if (duplicate) {
+    return res.status(400).json({
+      error: 'This icon and color combination is already in use for another category.'
+    });
+  }
+
+  // 3. Update the category
   const { data, error } = await supabase
     .from('categories')
     .update({ name, color, icon })
-    .eq('id', req.params.id)
+    .eq('id', categoryId)
     .eq('user_id', req.user.id)
     .select()
     .single();
 
   if (error) return res.status(500).json({ error: 'Failed to update category' });
+
+  // 4. If renamed, migrate existing transactions to the new name
+  if (existing.name !== name) {
+    const { error: renameError } = await supabase
+      .from('transactions')
+      .update({ category: name })
+      .eq('user_id', req.user.id)
+      .eq('category', existing.name);
+
+    if (renameError) {
+      return res.status(500).json({
+        error: 'Category updated, but failed to rename its transactions.'
+      });
+    }
+  }
+
   res.json(data);
 });
 

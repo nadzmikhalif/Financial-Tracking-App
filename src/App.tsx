@@ -339,6 +339,14 @@ export default function App() {
             onLogout={() => supabase.auth.signOut()}
             onUpdateProfile={(p: any) => setProfile(p)}
             onUpdateCategories={() => fetchCategories()}
+            onCategoryRenamed={(oldName: string, newName: string) => {
+              setSelectedCategories(prev =>
+                prev.map(name =>
+                  name.toLowerCase() === oldName.toLowerCase() ? newName : name
+                )
+              );
+              fetchTransactions();
+            }}
             session={session}
           />
         </div>
@@ -1255,11 +1263,24 @@ function StatsView({ transactions, categories, onBack, formatAmount }: any) {
   );
 }
 
-function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, onUpdateCategories, session }: any) {
+function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, onUpdateCategories, onCategoryRenamed, session }: any) {
   const [newCatName, setNewCatName] = useState("");
   const [newCatColor, setNewCatColor] = useState("#00f2ff");
   const [newCatIcon, setNewCatIcon] = useState("ShoppingBag");
   const [isAdding, setIsAdding] = useState(false);
+
+   // Edit category modal state (null = closed)
+  const [editState, setEditState] = useState<{
+    id: number;
+    originalName: string;
+    originalColor: string;
+    originalIcon: string;
+    name: string;
+    color: string;
+    icon: string;
+    error: string;
+    saving: boolean;
+  } | null>(null);
 
   const colors = [
     "#00f2ff", // cyan
@@ -1323,8 +1344,74 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
     }
   };
 
+  const openEditCategory = (cat: any) => {
+    setEditState({
+      id: cat.id,
+      originalName: cat.name,
+      originalColor: cat.color,
+      originalIcon: cat.icon,
+      name: cat.name,
+      color: cat.color,
+      icon: cat.icon,
+      error: "",
+      saving: false,
+    });
+  };
+
+  const closeEditCategory = () => {
+    setEditState(prev => (prev?.saving ? prev : null));
+  };
+
+  const handleUpdateCategory = async () => {
+    if (!editState || editState.saving) return;
+
+    const trimmedName = editState.name.trim();
+    if (!trimmedName) {
+      setEditState(prev => prev && { ...prev, error: "Category name is required." });
+      return;
+    }
+
+    setEditState(prev => prev && { ...prev, saving: true, error: "" });
+
+    try {
+      const res = await fetch(`/api/categories/${editState.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${session?.access_token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: trimmedName,
+          color: editState.color,
+          icon: editState.icon
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setEditState(prev => prev && {
+          ...prev,
+          saving: false,
+          error: data.error || 'Failed to update category'
+        });
+        return;
+      }
+
+      const oldName = editState.originalName;
+      setEditState(null);
+      onUpdateCategories();
+      if (oldName !== trimmedName) onCategoryRenamed?.(oldName, trimmedName);
+    } catch (e) {
+      setEditState(prev => prev && {
+        ...prev,
+        saving: false,
+        error: 'Connection error'
+      });
+    }
+  };
+
   return (
-    <div className="flex flex-col h-full z-10">
+     <div className="relative flex flex-col h-full z-10">
       <header className="safe-top p-6 flex items-center justify-between shrink-0">
         <button onClick={onBack} className="p-3 glass-card !rounded-2xl border-white/5 translate-y-[15px]"><ArrowLeft size={20} /></button>
         <p className="text-s font-black tracking-[0.3em] text-white/40 uppercase translate-y-[15px]">Settings</p>
@@ -1356,14 +1443,37 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
             {categories.map((cat: any) => {
               const Icon = ICON_MAP[cat.icon] || MoreHorizontal;
               return (
-                <div key={cat.id} className="glass-card p-4 flex items-center justify-between border-white/5">
+                <div
+                  key={cat.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openEditCategory(cat)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openEditCategory(cat);
+                    }
+                  }}
+                  aria-label={`Edit ${cat.name}`}
+                  className="glass-card p-4 flex items-center justify-between border-white/5 cursor-pointer active:scale-[0.98] transition-transform"
+                >
                   <div className="flex items-center gap-4">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/5" style={{ color: cat.color }}>
                       <Icon size={20} />
                     </div>
                     <p className="font-bold text-white">{cat.name}</p>
                   </div>
-                  <button onClick={() => handleDeleteCategory(cat.id)} className="p-2 text-white hover:text-red-400 transition-colors"><Trash size={18} /></button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteCategory(cat.id);
+                    }}
+                    aria-label={`Delete ${cat.name}`}
+                    className="p-2 text-white hover:text-red-400 transition-colors"
+                  >
+                    <Trash size={18} />
+                  </button>
                 </div>
               );
             })}
@@ -1434,6 +1544,132 @@ function SettingsView({ profile, categories, onBack, onLogout, onUpdateProfile, 
           </button>
         </section>
       </main>
+      
+       {editState && (() => {
+        const PreviewIcon = ICON_MAP[editState.icon] || MoreHorizontal;
+        const hasChanges =
+          editState.name.trim() !== editState.originalName ||
+          editState.color !== editState.originalColor ||
+          editState.icon !== editState.originalIcon;
+
+        return (
+          <div
+            onClick={closeEditCategory}
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            className="absolute inset-0 z-[150] flex items-center justify-center p-6 backdrop-blur-md bg-black/60 cursor-pointer"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full glass-card p-6 border-white/10 cursor-default max-h-[85%] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-white/5" style={{ color: editState.color }}>
+                    <PreviewIcon size={22} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-black text-white">Edit Category</p>
+                    <p className="text-xs font-bold uppercase tracking-widest" style={{ color: editState.color }}>
+                      {editState.name.trim() || editState.originalName}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeEditCategory}
+                  aria-label="Close edit category"
+                  className="p-2 rounded-xl bg-white/5 border border-white/10 text-white/60 active:scale-95"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="space-y-5">
+                <div>
+                  <p className="text-[10px] font-black text-white/30 uppercase mb-2">Category Name</p>
+                  <input
+                    type="text"
+                    value={editState.name}
+                    onChange={(e) =>
+                      setEditState(prev => prev && { ...prev, name: e.target.value, error: "" })
+                    }
+                    placeholder="Category Name"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white font-bold outline-none focus:border-neon-blue transition-all"
+                  />
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-black text-white/30 uppercase mb-3">Pick Color</p>
+                  <div className="grid grid-cols-7 gap-3 justify-items-center">
+                    {colors.map(color => (
+                      <button
+                        key={color}
+                        type="button"
+                        onClick={() =>
+                          setEditState(prev => prev && { ...prev, color, error: "" })
+                        }
+                        aria-label={`Select color ${color}`}
+                        className={`w-8 h-8 rounded-full border-2 transition-all ${editState.color === color ? 'border-white scale-110' : 'border-white/10'}`}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-black text-white/30 uppercase mb-3">Pick Icon</p>
+                  <div className="grid grid-cols-6 gap-3">
+                    {icons.map(iconName => {
+                      const IconComp = ICON_MAP[iconName];
+                      return (
+                        <button
+                          key={iconName}
+                          type="button"
+                          onClick={() =>
+                            setEditState(prev => prev && { ...prev, icon: iconName, error: "" })
+                          }
+                          aria-label={`Select icon ${iconName}`}
+                          className={`p-2 rounded-xl border transition-all flex items-center justify-center ${editState.icon === iconName ? 'bg-white/10 border-white text-white' : 'bg-white/5 border-white/5 text-white/30'}`}
+                        >
+                          <IconComp size={18} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {editState.error && (
+                  <p className="text-xs font-bold text-red-400">{editState.error}</p>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={closeEditCategory}
+                    disabled={editState.saving}
+                    className="py-4 bg-white/5 border border-white/10 rounded-2xl text-white font-black text-sm active:scale-95 transition-all disabled:opacity-50"
+                  >
+                    CANCEL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleUpdateCategory}
+                    disabled={editState.saving || !editState.name.trim() || !hasChanges}
+                    className="py-4 bg-neon-blue text-black rounded-2xl font-black text-sm active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+                  >
+                    {editState.saving ? (
+                      <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
+                    ) : (
+                      <><Save size={18} /> SAVE</>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
